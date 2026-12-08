@@ -45,6 +45,7 @@ website:
           - text: "09/再分配の政治経済学"
             href: 09_redistribution.qmd
           - text: "10/成長の政治経済学"
+            href: 10_growth.qmd
           - text: "11/財政政策の政治経済学"
           - text: "12/金融政策の政治経済学"
       - section: まとめ
