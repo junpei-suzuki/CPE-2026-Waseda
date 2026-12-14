@@ -4,7 +4,8 @@ rm(list = ls())
 set.seed(19940309) # Someone's birthday
 pacman::p_load(tidyverse,
                readxl,
-               ggrepel)
+               ggrepel,
+               jsonlite)
 # Load the package(s)
 theme_set(theme_bw(base_family = "Hiragino Sans")) # Set ggplot theme
 ```

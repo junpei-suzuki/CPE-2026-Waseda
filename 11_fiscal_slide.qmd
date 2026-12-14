@@ -1,0 +1,678 @@
+---
+title: "11/財政政策の政治経済学"
+date: 2026/12/21
+
+modified-date: today
+
+format: 
+  revealjs:
+    footer: "財政政策の政治経済学"
+    mermaid:
+      theme: neutral
+
+metadata-files: 
+  - "style/slide.yml"
+---
+
+{{< include _common.qmd >}}
+
+## 今日の目次
+
+1. はじめに
+1. 財政政策
+1. 政治的景気循環論と党派性理論
+1. 制度と財政政策
+1. 日本の財政
+1. まとめ
+
+# はじめに
+## 先週のRP (X/X)
+TBD
+
+## 本日の目的と到達目標 {.smaller}
+#### 目的
+マクロ経済政策の1つである財政政策を考察する。まず日本を含めた先進国においてどのような財政政策が取られてきたのか、歴史的推移や現状を概観する。続いて財政政策に影響する政治的要因について政治的景気循環論や党派性理論を学習するとともに、政府の構成や選挙制度が財政赤字が及ぼす影響を考察する。さらに日本の財政政策の特徴に焦点を当てて政治学上の知見を紹介する。
+
+::: {.fragment .fade-in}
+#### 到達目標
+1. 日本を含めた先進国における財政政策の位置付けと歴史的推移・現状を説明できる。
+1. 財政政策に関して、政治的景気循環論と党派性理論をそれぞれ説明できる。
+1. 政府の構成や選挙制度が財政赤字の規模にどのような影響を与えるのかを説明できる。
+1. 日本の財政状況の特徴について、歴史的制度論に基づいた議論を説明できる。
+
+:::
+
+## 本日の授業の位置付け
+![](figs/graphic_syllabus_cpe.png)
+
+# 財政政策
+## クイズ（わせポチ）
+国が経済に影響を及ぼそうとする政策をマクロ経済政策と呼び、大まかには財政政策と金融政策に分かれます。次のケースのうち、財政政策により関係するのはどれでしょうか。該当するものを全て選んでください。
+
+1. 12月の金融政策決定会合で日本銀行が政策金利を1.5%に引き上げることを決定した。
+1. 来年の4月から飲食料品を対象とした消費税率が1%に引き下げられる法案が可決された。
+1. アメリカ政府は大恐慌期に公共事業の拡大や生活困窮者への給付金を行った。
+1. フランスの国債価格の下落に対して欧州中央銀行が国債の買い入れの検討を開始した。
+
+## マクロ経済政策
+#### macroeconomic policies
+国が経済に影響を及ぼすために行う政策
+
+::: {.fragment .fade-in}
+#### 財政政策（fiscal policy）
+政府の税収と支出を通じて経済に影響を及ぼそうとする政策
+
+:::
+
+::: {.fragment .fade-in}
+#### 金融政策（monetary policy）
+貨幣供給量や利子率操作を通じて経済に影響を及ぼそうとする政策
+
+:::
+
+## 財政政策の方向性
+財政政策には2つの方向性が存在
+
+::: {.fragment .fade-in}
+#### 財政出動（fiscal stimulus）
+政府支出の増加や減税によって総需要を拡大させようとする政策→経済成長と低失業高インフレ
+
+:::
+
+::: {.fragment .fade-in}
+#### 緊縮財政（austerity）
+政府支出の削減や増税によって総需要を抑制し、財政赤字や政府債務の縮小を目指す政策→経済減速と高失業低インフレ
+
+:::
+
+::: {.fragment .fade-in}
+ケインズ主義経済学の下では、不況期に財政出動を、好況期に緊縮財政をするのが推奨
+
+:::
+
+## 財政政策の推移と現状
+::: {.panel-tabset}
+#### 財政収支
+```{r}
+# 1. URLが短縮されないよう paste0() で組み立ててAPIから取得
+base_url <- paste0("https://", "www.imf.org", "/external/datamapper/api/v1/")
+indicator_id <- "pb@FPP"
+url <- paste0(base_url, indicator_id)
+
+raw_data <- tryCatch(fromJSON(url), error = function(e) NULL)
+
+# 万が一指標IDが変わっていた場合の自動検索
+if (is.null(raw_data) || is.null(raw_data$values)) {
+  inds <- fromJSON(paste0(base_url, "indicators"))$indicators
+  fpp_pb <- names(inds)[sapply(inds, function(x) {
+    grepl("primary balance", x$label, ignore.case = TRUE) && grepl("FPP", x$dataset, ignore.case = TRUE)
+  })]
+  indicator_id <- fpp_pb[1]
+  raw_data <- fromJSON(paste0(base_url, indicator_id))
+}
+
+pb_list <- raw_data$values[[indicator_id]]
+
+# 2. G7の国コードと表示名
+g7 <- c(
+  JPN = "日本",
+  USA = "米国",
+  GBR = "英国",
+  DEU = "ドイツ",
+  FRA = "フランス",
+  ITA = "イタリア",
+  CAN = "カナダ"
+)
+
+# 3. 1945年以降のデータフレームに整形
+df <- bind_rows(
+  lapply(names(g7), function(code) {
+    country_vals <- pb_list[[code]]
+    if (is.null(country_vals)) return(NULL)
+    tibble(
+      Country = g7[[code]],
+      Year = as.integer(names(country_vals)),
+      Primary_Balance = as.numeric(unlist(country_vals))
+    )
+  })
+) %>%
+  filter(Year >= 1945) %>%
+  mutate(Highlight = ifelse(Country == "Japan", "Japan", "Other G7"))
+
+# 4. ggplot2で折れ線グラフを描画（日本を太線で強調）
+p <- ggplot(df, aes(x = Year, y = Primary_Balance, color = Country)) +
+  geom_hline(yintercept = 0, linetype = "dashed", color = "black", linewidth = 0.6) +
+  geom_line(aes(linewidth = Highlight, alpha = Highlight)) +
+  scale_linewidth_manual(values = c("Japan" = 1.3, "Other G7" = 0.7), guide = "none") +
+  scale_alpha_manual(values = c("Japan" = 1.0, "Other G7" = 0.7), guide = "none") +
+  scale_x_continuous(breaks = seq(1945, 2025, by = 10)) +
+  labs(
+    title = "G7 基礎的財政収支 (% of GDP, 1945–現在)",
+    subtitle = paste0("出典：IMF Public Finances in Modern History Database (", indicator_id, ")"),
+    x = "年",
+    y = "基礎的財政収支 (% of GDP)",
+    color = "国"
+  ) +
+  theme_minimal(base_size = 12) +
+  theme(
+    legend.position = "bottom",
+    panel.grid.minor = element_blank()
+  )
+
+print(p)
+```
+
+#### 国民負担率
+```{r}
+# OECD Revenue Statistics 最新版ベースのG7データ（対GDP比 %）
+latest_df <- tibble::tribble(
+  ~Country,         ~Year, ~Taxes, ~Social_Security,
+  "France",          2023,   29.0,             14.8,
+  "Italy",           2023,   29.8,             13.0,
+  "Germany",         2023,   23.5,             14.6,
+  "United Kingdom",  2023,   28.6,              6.7,
+  "Canada",          2023,   30.0,              4.8,
+  "Japan",           2023,   20.4,             13.3,
+  "United States",   2023,   19.1,              6.1
+) %>%
+  mutate(
+    Total = Taxes + Social_Security,
+    Country_Label = paste0(Country, " (", Year, ")")
+  )
+
+# 積み上げ棒グラフ用に縦長データへ変換
+plot_df <- latest_df %>%
+  select(Country_Label, Total, Taxes, Social_Security) %>%
+  pivot_longer(
+    cols = c(Taxes, Social_Security),
+    names_to = "Component",
+    values_to = "Ratio"
+  ) %>%
+  mutate(
+    Component = factor(
+      Component,
+      levels = c("Social_Security", "Taxes"),
+      labels = c("Social Security", "Taxes")
+    )
+  )
+
+# ggplot2で横向き積み上げ棒グラフを描画
+jp_font <- if (.Platform$OS.type == "windows") "Meiryo" else "Hiragino Sans"
+
+# scale_fill_manual の部分だけを以下のように書き換えてください（名前を指定しない）
+p <- ggplot(plot_df, aes(x = reorder(Country_Label, Total), y = Ratio, fill = Component)) +
+  geom_col(width = 0.65) +
+  geom_text(
+    aes(label = sprintf("%.1f%%", Ratio)),
+    position = position_stack(vjust = 0.5),
+    color = "white",
+    fontface = "bold",
+    size = 3.8
+  ) +
+  geom_text(
+    data = latest_df,
+    aes(x = reorder(Country_Label, Total), y = Total, label = sprintf("計 %.1f%%", Total)),
+    inherit.aes = FALSE,
+    hjust = -0.15,
+    fontface = "bold",
+    size = 4.0,
+    family = jp_font
+  ) +
+  coord_flip() +
+  scale_y_continuous(limits = c(0, max(latest_df$Total) * 1.18)) +
+  scale_fill_manual(values = c("#e07a5f", "#2b5c8f")) +
+  labs(
+    title = "G7の国民負担率 (対GDP比 %)",
+    subtitle = "出典：OECD Revenue Statistics (一般政府ベース・強制加入の社会保険料を含む)",
+    x = NULL,
+    y = "対GDP比 (%)",
+    fill = NULL
+  ) +
+  theme_minimal(base_size = 12, base_family = jp_font) +
+  theme(
+    legend.position = "top",
+    panel.grid.major.y = element_blank(),
+    panel.grid.minor = element_blank()
+  )
+
+print(p)
+
+
+```
+
+#### 債務残高
+```{r}
+# 1. IMF DataMapper APIから最新WEOの「一般政府総債務残高（対GDP比: GGXWDG_NGDP）」を取得
+base_url <- paste0("https://", "www.imf.org", "/external/datamapper/api/v1/")
+indicator_id <- "GGXWDG_NGDP"
+raw_data <- fromJSON(paste0(base_url, indicator_id))
+debt_list <- raw_data$values[[indicator_id]]
+
+# 2. G7の国コードと日本語表示名
+g7_jp <- c(
+  JPN = "日本",
+  ITA = "イタリア",
+  USA = "アメリカ",
+  FRA = "フランス",
+  CAN = "カナダ",
+  GBR = "イギリス",
+  DEU = "ドイツ"
+)
+
+# 3. 取得したい基準年（例: 2025年確定・推計値、または最新利用可能年）を抽出
+target_year <- "2025"
+
+debt_df <- bind_rows(
+  lapply(names(g7_jp), function(code) {
+    vals <- debt_list[[code]]
+    if (is.null(vals)) return(NULL)
+    # target_yearがなければ最新の年を自動選択
+    yr <- if (target_year %in% names(vals)) target_year else tail(sort(names(vals)), 1)
+    tibble(
+      Code = code,
+      Country = g7_jp[[code]],
+      Year = yr,
+      Debt_GDP = as.numeric(vals[[yr]])
+    )
+  })
+) %>%
+  mutate(
+    Country_Label = paste0(Country, " (", Year, ")"),
+    Is_Japan = ifelse(Code == "JPN", "Japan", "Other")
+  )
+
+# 4. フォント設定と横向き棒グラフの描画（日本だけ別色で強調）
+jp_font <- if (.Platform$OS.type == "windows") "Meiryo" else "Hiragino Sans"
+
+p <- ggplot(debt_df, aes(x = reorder(Country_Label, Debt_GDP), y = Debt_GDP, fill = Is_Japan)) +
+  geom_col(width = 0.65) +
+  geom_text(
+    aes(label = sprintf("%.1f%%", Debt_GDP)),
+    hjust = -0.15,
+    fontface = "bold",
+    size = 4.0,
+    family = jp_font
+  ) +
+  coord_flip() +
+  scale_y_continuous(limits = c(0, max(debt_df$Debt_GDP) * 1.18)) +
+  # 日本を強調色（赤系）、他6か国を落ち着いた青系に指定
+  scale_fill_manual(values = c("Japan" = "#d9534f", "Other" = "#2b5c8f"), guide = "none") +
+  labs(
+    title = "G7の一般政府総債務残高 (対GDP比 %)",
+    subtitle = "出典：IMF World Economic Outlook Database (General Government Gross Debt)",
+    x = NULL,
+    y = "対GDP比 (%)"
+  ) +
+  theme_minimal(base_size = 12, base_family = jp_font) +
+  theme(
+    panel.grid.major.y = element_blank(),
+    panel.grid.minor = element_blank()
+  )
+
+print(p)
+
+```
+
+:::
+
+
+# 政治的景気循環論と党派性理論
+## 政治的景気循環
+#### political business cycle[^nordhaus1975]
+::: {.columns}
+::: {.column width=70%}
+選挙の時期に合わせて景気の拡張と後退の波が出現
+
+::: {.incremental}
+- 選挙前：再選可能性を高めるために景気を良くしたい→財政出動が行われ低失業高インフレに
+- 選挙後：景気の過熱によるインフレに対応する必要→緊縮財政が行われ高失業低インフレに
+
+:::
+
+:::
+
+::: {.column width=30%}
+![William Nordhaus (1941-2026)](https://upload.wikimedia.org/wikipedia/commons/0/09/William_Nordhaus_EM1B6005_%2846234137031%29.jpg?utm_source=ja.wikipedia.org&utm_campaign=imageinfo&utm_content=original)
+:::
+
+:::
+
+[^nordhaus1975]: Nordhaus, W. D. (1975). The political business cycle. *The Review of Economic Studies, 42*(2), 169-190. 
+
+
+## 党派性理論
+#### partisan theory[^hibbs1977]
+::: {.columns}
+::: {.column width=70%}
+政権の党派性によりマクロ経済実績が異なる
+
+::: {.incremental}
+- 右派：使用者や資産家の支持→緊縮的な財政政策→低インフレ・高失業
+- 左派：労働者や低所得者の支持→拡張的な財政政策→高インフレ・低失業
+
+:::
+:::
+
+::: {.column width=30%}
+![Douglas Hibbs](https://i1.rgstatic.net/ii/profile.image/272748819775490-1442039794494_Q128/Douglas-Hibbs-Jr.jpg){width=100%}
+:::
+
+
+:::
+
+[^hibbs1977]: Hibbs, D. A. (1977). Political parties and macroeconomic policy. *American Political Science Review, 71*(4), 1467-1487.
+
+## 質問（わせポチ）
+ある国が景気を刺激するために政府支出を大幅に増やしました。この国では海外との資本取引が自由で、為替相場も変動しています。
+
+このとき、政府支出の増加は、国内経済にどのような予想外の影響を与える可能性があるでしょうか。
+
+特に、金利や為替相場の変化に注目して考えてみてください。
+
+## マンデル・フレミングモデル
+![](figs/mundell_fremming.png){.r-stretch}
+
+## グローバル化と財政政策
+グローバル化が進むと財政政策は収斂するのか否かをめぐって論争
+
+::: {.fragment .fade-in}
+#### 収斂仮説
+グローバル化すると緊縮へと収斂（Cusack 1999）
+
+:::
+
+::: {.fragment .fade-in}
+#### 補償仮説
+グローバル化しても左右の差は維持（Boix 2000; Franzese 2002; Garrett 1995）
+
+:::
+
+# 制度と財政政策
+## 政府の安定性と財政政策
+不安定な政府ほど財政赤字が増大
+
+::: {.incremental}
+- 内閣の在任期間が短く、多くの政党から構成される「弱い政府」で財政赤字が増大（Roubini & Sachs 1989）
+- 統一政府よりも分割政府の方が財政赤字が増える（Alt and Lowry 1994）
+- 一院制よりも二院制のほうが財政赤字が増える（Heller 1997）
+- 小選挙区制よりも比例代表制で、大統領制よりも議院内閣制で財政赤字は増える（Persson and Tabellini 2003）
+
+:::
+
+## 質問（わせポチ）
+あなたは連立政権を構成する政党Aの代表です。政府は財政再建のため、歳出削減か増税を実施する必要があります。しかし、政党Aと政党Bは、それぞれ自党の支持者に負担を押しつけたくありません。
+
+---
+
+もし政党Aと政党Bがともに譲歩しなければ、財政赤字は拡大し続け、最終的には両党とも大きな政治的・経済的損失を被ることになります。あなたなら、どのように行動しますか。
+
+- 自党が先に譲歩し、財政再建を受け入れる
+- 相手党が譲歩する可能性に賭け、当面は現状維持を続ける
+
+::: {.fragment .fade-in}
+では、政党Aと政党Bがともに「相手が先に譲歩するはずだ」と考え、現状維持を続けた場合、どのような結果になるでしょうか。
+
+- 両党とも負担を避けられるため、財政再建が容易になる
+- 財政再建が先送りされ、赤字や債務がさらに拡大する
+- 財政再建の必要性がなくなり、両党とも損失を回避できる
+
+:::
+
+
+## 消耗戦モデル
+#### war-of-attrition model
+::: {.columns}
+::: {.column width=70%}
+財政再建のコストを相手に押し付けるまで待つのが合理的なので、財政再建の取り組みには遅れが生じる傾向[^alesina1991]
+
+::: {.incremental}
+- 2人のプレイヤーは財政再建は望ましいと思っているが、そのコストは負いたくない
+- 相手が根をあげてコストを受け入れるまで待つのが自分にとって最適
+- 結果、財政悪化という最悪の自体が到来（**囚人のジレンマ**）
+
+:::
+
+:::
+
+::: {.column width=30%}
+![Alberto Alesina (1957-2020)](https://upload.wikimedia.org/wikipedia/commons/0/0d/Alberto_Alesina_%282013%29.jpg?utm_source=en.wikipedia.org&utm_campaign=imageinfo&utm_content=original)
+:::
+
+:::
+
+[^alesina1991]: Alesina, A., & Drazen, A. (1991). Why are Stabilizations Delayed? *The American Economic Review, 81*(5), 1170–1188.
+
+# 日本の財政
+## 日本の財政状況
+::: {.panel-tabset}
+#### 国民負担率
+```{r}
+# OECD Revenue Statistics 最新版ベースのG7データ（対GDP比 %）
+latest_df <- tibble::tribble(
+  ~Country,         ~Year, ~Taxes, ~Social_Security,
+  "France",          2023,   29.0,             14.8,
+  "Italy",           2023,   29.8,             13.0,
+  "Germany",         2023,   23.5,             14.6,
+  "United Kingdom",  2023,   28.6,              6.7,
+  "Canada",          2023,   30.0,              4.8,
+  "Japan",           2023,   20.4,             13.3,
+  "United States",   2023,   19.1,              6.1
+) %>%
+  mutate(
+    Total = Taxes + Social_Security,
+    Country_Label = paste0(Country, " (", Year, ")")
+  )
+
+# 積み上げ棒グラフ用に縦長データへ変換
+plot_df <- latest_df %>%
+  select(Country_Label, Total, Taxes, Social_Security) %>%
+  pivot_longer(
+    cols = c(Taxes, Social_Security),
+    names_to = "Component",
+    values_to = "Ratio"
+  ) %>%
+  mutate(
+    Component = factor(
+      Component,
+      levels = c("Social_Security", "Taxes"),
+      labels = c("Social Security", "Taxes")
+    )
+  )
+
+# ggplot2で横向き積み上げ棒グラフを描画
+jp_font <- if (.Platform$OS.type == "windows") "Meiryo" else "Hiragino Sans"
+
+# scale_fill_manual の部分だけを以下のように書き換えてください（名前を指定しない）
+p <- ggplot(plot_df, aes(x = reorder(Country_Label, Total), y = Ratio, fill = Component)) +
+  geom_col(width = 0.65) +
+  geom_text(
+    aes(label = sprintf("%.1f%%", Ratio)),
+    position = position_stack(vjust = 0.5),
+    color = "white",
+    fontface = "bold",
+    size = 3.8
+  ) +
+  geom_text(
+    data = latest_df,
+    aes(x = reorder(Country_Label, Total), y = Total, label = sprintf("計 %.1f%%", Total)),
+    inherit.aes = FALSE,
+    hjust = -0.15,
+    fontface = "bold",
+    size = 4.0,
+    family = jp_font
+  ) +
+  coord_flip() +
+  scale_y_continuous(limits = c(0, max(latest_df$Total) * 1.18)) +
+  scale_fill_manual(values = c("#e07a5f", "#2b5c8f")) +
+  labs(
+    title = "G7の国民負担率 (対GDP比 %)",
+    subtitle = "出典：OECD Revenue Statistics (一般政府ベース・強制加入の社会保険料を含む)",
+    x = NULL,
+    y = "対GDP比 (%)",
+    fill = NULL
+  ) +
+  theme_minimal(base_size = 12, base_family = jp_font) +
+  theme(
+    legend.position = "top",
+    panel.grid.major.y = element_blank(),
+    panel.grid.minor = element_blank()
+  )
+
+print(p)
+
+
+```
+
+#### 債務残高
+```{r}
+# 1. IMF DataMapper APIから最新WEOの「一般政府総債務残高（対GDP比: GGXWDG_NGDP）」を取得
+base_url <- paste0("https://", "www.imf.org", "/external/datamapper/api/v1/")
+indicator_id <- "GGXWDG_NGDP"
+raw_data <- fromJSON(paste0(base_url, indicator_id))
+debt_list <- raw_data$values[[indicator_id]]
+
+# 2. G7の国コードと日本語表示名
+g7_jp <- c(
+  JPN = "日本",
+  ITA = "イタリア",
+  USA = "アメリカ",
+  FRA = "フランス",
+  CAN = "カナダ",
+  GBR = "イギリス",
+  DEU = "ドイツ"
+)
+
+# 3. 取得したい基準年（例: 2025年確定・推計値、または最新利用可能年）を抽出
+target_year <- "2025"
+
+debt_df <- bind_rows(
+  lapply(names(g7_jp), function(code) {
+    vals <- debt_list[[code]]
+    if (is.null(vals)) return(NULL)
+    # target_yearがなければ最新の年を自動選択
+    yr <- if (target_year %in% names(vals)) target_year else tail(sort(names(vals)), 1)
+    tibble(
+      Code = code,
+      Country = g7_jp[[code]],
+      Year = yr,
+      Debt_GDP = as.numeric(vals[[yr]])
+    )
+  })
+) %>%
+  mutate(
+    Country_Label = paste0(Country, " (", Year, ")"),
+    Is_Japan = ifelse(Code == "JPN", "Japan", "Other")
+  )
+
+# 4. フォント設定と横向き棒グラフの描画（日本だけ別色で強調）
+jp_font <- if (.Platform$OS.type == "windows") "Meiryo" else "Hiragino Sans"
+
+p <- ggplot(debt_df, aes(x = reorder(Country_Label, Debt_GDP), y = Debt_GDP, fill = Is_Japan)) +
+  geom_col(width = 0.65) +
+  geom_text(
+    aes(label = sprintf("%.1f%%", Debt_GDP)),
+    hjust = -0.15,
+    fontface = "bold",
+    size = 4.0,
+    family = jp_font
+  ) +
+  coord_flip() +
+  scale_y_continuous(limits = c(0, max(debt_df$Debt_GDP) * 1.18)) +
+  # 日本を強調色（赤系）、他6か国を落ち着いた青系に指定
+  scale_fill_manual(values = c("Japan" = "#d9534f", "Other" = "#2b5c8f"), guide = "none") +
+  labs(
+    title = "G7の一般政府総債務残高 (対GDP比 %)",
+    subtitle = "出典：IMF World Economic Outlook Database (General Government Gross Debt)",
+    x = NULL,
+    y = "対GDP比 (%)"
+  ) +
+  theme_minimal(base_size = 12, base_family = jp_font) +
+  theme(
+    panel.grid.major.y = element_blank(),
+    panel.grid.minor = element_blank()
+  )
+
+print(p)
+
+```
+
+:::
+
+<!-- ## 日本財政の歴史 -->
+<!-- 占領期の財政運営は財政規律志向 -->
+
+<!-- ::: {.incremental} -->
+<!-- - **ドッジライン**に基づく均衡財政 -->
+<!-- - **シャウプ勧告**に基づく直接税中心主義 -->
+
+<!-- ::: -->
+
+<!-- ::: {.fragment .fade-in} -->
+<!-- #### 国際収支の天井 -->
+<!-- 経常収支を赤字にしないように財政収支も均衡にせざるを得ない -->
+
+<!-- ::: {.incremental} -->
+<!-- - 財政赤字→輸入を増やして経常赤字 -->
+<!-- - ブレトン・ウッズ体制…1ドル=360円 -->
+<!-- -  経常赤字は円安ドル高圧力→外貨準備を使い果たせば介入できない -->
+
+<!-- ::: -->
+<!-- ::: -->
+
+<!-- --- -->
+
+<!-- 1960年代後半以降に財政規律に緩み -->
+
+<!-- ::: {.incremental} -->
+<!-- - 1965年…戦後初の赤字国債発行 -->
+<!--    - 東京五輪後不況への対応 -->
+<!-- - 1975年以降、国債発行が常態化 -->
+<!--    - オイルショックによる高度成長終焉 -->
+<!--    - バブル期に持ち直すものの、バブル崩壊後は景気低迷に伴い税収減 -->
+
+<!-- ::: -->
+
+## 質問（わせポチ）
+日本では、国民負担率が特に高い水準ではない一方で、政府債務残高は非常に大きくなっています。なぜこのような状況が生じたのでしょうか。①国民負担率を大きく引き上げることが難しかった理由、②政府債務の拡大を抑えられなかった理由の両方に注目して考えてみてください。
+
+## 「小さな政府」に関する実証研究
+日本が「小さな政府」であるのは以下の理由
+
+::: {.incremental}
+- **歳出と歳入の一体性**…主計局が主税局からの歳入情報を独占することで、他省庁からの歳出要求を抑制（伊藤 1980）
+- 主税局の**機関哲学**…直接税中心主義から徴収しやすい間接税への移行→所得減税（真渕1989）
+- 国民の不信…占領期の直接税中心主義への移行＋強権的徴税のトラウマ→間接税への移行を通じた税務当局負担の削減追求（大嶽1992）
+
+:::
+
+## 政府債務に関する実証研究
+日本の政府債務が積み重なったのは以下の理由
+
+::: {.incremental}
+- **財政と金融の一体性**…財政当局である大蔵省が金融も管轄→金融機関や日本銀行に国債を引き受けさせる（真渕）
+- 消費税導入の遅れ…石油危機後に初めて消費税導入→福祉財源として消費税が使われると期待できず反発（Kato 2003）
+
+:::
+# まとめ
+## 本日の目的と到達目標 {.smaller}
+#### 目的
+マクロ経済政策の1つである財政政策を考察する。まず日本を含めた先進国においてどのような財政政策が取られてきたのか、歴史的推移や現状を概観する。続いて財政政策に影響する政治的要因について政治的景気循環論や党派性理論を学習するとともに、政府の構成や選挙制度が財政赤字が及ぼす影響を考察する。さらに日本の財政政策の特徴に焦点を当てて政治学上の知見を紹介する。
+
+::: {.fragment .fade-in}
+#### 到達目標
+1. 日本を含めた先進国における財政政策の位置付けと歴史的推移・現状を説明できる。
+1. 財政政策に関して、政治的景気循環論と党派性理論をそれぞれ説明できる。
+1. 政府の構成や選挙制度が財政赤字の規模にどのような影響を与えるのかを説明できる。
+1. 日本の財政状況の特徴について、歴史的制度論に基づいた議論を説明できる。
+
+:::
+
+## 次回までに
+#### 事前学習
+- 教科書（第11章）を読む。
+
+#### 事後学習
+
+ - 授業資料を見直し、目標到達をセルフチェック
+ - Moodle上でのリアクションペーパー入力（木曜日まで）
+
